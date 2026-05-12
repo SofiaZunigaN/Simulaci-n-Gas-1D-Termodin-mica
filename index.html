@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Interactivo – Gas 1D de Discos Duros</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --azul:      #00467F;
+    --azul2:     #1a6aaa;
+    --azulC:     #e8f1f8;
+    --rojo:      #c0392b;
+    --verde:     #16a34a;
+    --acento:    #e8a020;
+    --fondo:     #f4f3ef;
+    --panel:     #ffffff;
+    --borde:     #dedad2;
+    --texto:     #1a1814;
+    --muted:     #6b6760;
+    --dark:      #0d1117;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Serif 4', Georgia, serif;
+    background: var(--fondo);
+    color: var(--texto);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    background: var(--azul);
+    color: white;
+    padding: 0.65rem 1.4rem;
+    border-bottom: 3px solid var(--acento);
+    display: flex;
+    align-items: baseline;
+    gap: 1.4rem;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.02em; }
+  header p  { font-size: 0.73rem; font-weight: 300; font-style: italic; opacity: 0.78; }
+
+  /* ─── CONTROLS BAR ─── */
+  .controls-bar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--borde);
+    padding: 0.55rem 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .ctrl-group label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-style: italic;
+    white-space: nowrap;
+  }
+  .ctrl-group input[type=range] {
+    width: 100px;
+    accent-color: var(--azul);
+    cursor: pointer;
+  }
+  .ctrl-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--azul);
+    min-width: 38px;
+    text-align: right;
+  }
+  .ctrl-val.energy { color: var(--acento); }
+
+  /* R quick-chips inline */
+  .r-inline {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+  }
+  .r-chip-sm {
+    width: 26px; height: 26px;
+    border-radius: 4px;
+    border: 1.5px solid transparent;
+    background: var(--fondo);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.12s;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.56rem;
+    color: var(--muted);
+    flex-direction: column;
+    gap: 1px;
+  }
+  .r-chip-sm:hover { background: var(--azulC); }
+  .r-chip-sm.active { border-color: var(--azul); background: var(--azulC); color: var(--azul); font-weight: 600; }
+
+  .divider { width: 1px; height: 28px; background: var(--borde); flex-shrink: 0; }
+
+  button.btn {
+    padding: 6px 14px;
+    border: none; border-radius: 4px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem; font-weight: 500;
+    transition: all 0.13s;
+    white-space: nowrap;
+  }
+  .btn-run  { background: var(--azul); color: white; }
+  .btn-run:hover  { background: var(--azul2); }
+  .btn-rst  { background: white; color: var(--rojo); border: 1.5px solid #e8c0bb; }
+  .btn-rst:hover  { background: #fdf0ef; }
+
+  /* ─── MAIN TWO-PANEL LAYOUT ─── */
+  .sim-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ─── LEFT PANEL: animación ─── */
+  .left-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--dark);
+    border-right: 2px solid var(--acento);
+    overflow: hidden;
+  }
+
+  .box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1rem 0.4rem;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    flex-shrink: 0;
+  }
+  .box-header-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.64rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #8b949e;
+  }
+  .box-header-badges {
+    display: flex; gap: 6px;
+  }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.64rem;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: #21262d;
+    color: #8b949e;
+    border: 1px solid #30363d;
+  }
+  .badge span { font-weight: 600; }
+  .badge.b-t span { color: #e8a020; }
+  .badge.b-p span { color: #58a6ff; }
+
+  #boxCanvas {
+    width: 100%;
+    flex: 1;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* live stats below canvas */
+  .live-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    border-top: 1px solid #30363d;
+    flex-shrink: 0;
+  }
+  .live-stat {
+    padding: 7px 10px;
+    border-right: 1px solid #30363d;
+    background: #161b22;
+  }
+  .live-stat:last-child { border-right: none; }
+  .live-stat .ls-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6e7681;
+  }
+  .live-stat .ls-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.0rem;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+  .ls-T  { color: #e8a020; }
+  .ls-P  { color: #58a6ff; }
+  .ls-Leff { color: #3fb950; }
+  .ls-R  { color: #f78166; }
+
+  /* ─── RIGHT PANEL: 4 gráficos ─── */
+  .right-panel {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    background: var(--fondo);
+    overflow: hidden;
+  }
+
+  .chart-cell {
+    display: flex;
+    flex-direction: column;
+    padding: 0.6rem 0.7rem 0.5rem;
+    border-right: 1px solid var(--borde);
+    border-bottom: 1px solid var(--borde);
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .chart-cell:nth-child(2), .chart-cell:nth-child(4) { border-right: none; }
+  .chart-cell:nth-child(3), .chart-cell:nth-child(4) { border-bottom: none; }
+
+  .cell-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.63rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--azul);
+    margin-bottom: 1px;
+    flex-shrink: 0;
+  }
+  .cell-subtitle {
+    font-size: 0.67rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+  }
+  .chart-area {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+
+  /* ─── SWEEP BUTTON ─── */
+  .btn-sweep { background: #16a34a; color: white; }
+  .btn-sweep:hover { background: #15803d; }
+  .btn-sweep.active { background: #b91c1c; }
+  .btn-fig { background: var(--fondo); color: var(--azul); border: 1.5px solid var(--azul); }
+  .btn-fig:hover { background: var(--azulC); }
+
+  /* ─── FIGURAS OVERLAY PANEL ─── */
+  #figPanel {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  #figPanel.open { display: flex; }
+  #figPanelInner {
+    background: var(--panel);
+    border-radius: 10px;
+    border: 2px solid var(--azul);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    width: min(1100px, 97vw);
+    height: min(700px, 96vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #figPanelHeader {
+    background: var(--azul);
+    color: white;
+    padding: 0.55rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+  }
+  #figPanelHeader h2 { font-size: 0.9rem; font-weight: 600; flex: 1; }
+  #figTabs {
+    display: flex;
+    gap: 3px;
+    padding: 0.4rem 0.8rem;
+    border-bottom: 1px solid var(--borde);
+    background: var(--fondo);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .fig-tab {
+    padding: 5px 13px;
+    border-radius: 5px;
+    border: 1.5px solid var(--borde);
+    background: white;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.70rem;
+    color: var(--muted);
+    transition: all 0.13s;
+    white-space: nowrap;
+  }
+  .fig-tab:hover { background: var(--azulC); border-color: var(--azul2); color: var(--azul); }
+  .fig-tab.active { background: var(--azul); color: white; border-color: var(--azul); font-weight: 600; }
+
+  #figContent {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+  }
+  #figSidebar {
+    border-right: 1px solid var(--borde);
+    padding: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    overflow-y: auto;
+    background: #fafaf8;
+  }
+  .fig-param-group { display: flex; flex-direction: column; gap: 4px; }
+  .fig-param-group label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.67rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .fig-param-group input[type=range] { width: 100%; accent-color: var(--azul); }
+  .fig-param-group select {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 4px 6px;
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    background: white;
+    color: var(--texto);
+  }
+  .fig-param-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--azul);
+  }
+  .fig-section-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--azul);
+    border-bottom: 1px solid var(--borde);
+    padding-bottom: 3px;
+    margin-top: 4px;
+  }
+  #figChartArea {
+    flex: 1;
+    position: relative;
+    padding: 0.6rem;
+    overflow: hidden;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .fig-chart-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--azul);
+    font-weight: 600;
+    margin-bottom: 2px;
+    flex-shrink: 0;
+  }
+  .fig-chart-sub {
+    font-size: 0.67rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .fig-chart-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+  #figStatus {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    padding: 0.3rem 0.8rem;
+    background: var(--fondo);
+    border-top: 1px solid var(--borde);
+    color: var(--muted);
+    flex-shrink: 0;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+  #figStatusText { flex: 1; }
+  .fig-progress {
+    height: 3px;
+    background: var(--borde);
+    border-radius: 2px;
+    width: 120px;
+    overflow: hidden;
+  }
+  .fig-progress-bar {
+    height: 100%;
+    background: var(--verde);
+    transition: width 0.2s;
+    border-radius: 2px;
+  }
+
+  /* Ratio badge overlay */
+  .ratio-overlay {
+    position: absolute;
+    top: 6px; right: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.70rem;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    padding: 3px 8px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .ratio-overlay strong { color: var(--rojo); }
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─── -->
+<header>
+  <h1>Simulador Interactivo — Gas 1D de Discos Duros</h1>
+  <p>Termodinámica FI2004-2026-01 · Ejercicio 5 · Prof. Marcel G. Clerc</p>
+  <p style="margin-left:auto; font-size:0.80rem; font-style:normal; font-weight:400; opacity:1; white-space:nowrap; background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.22); border-radius:4px; padding:3px 12px; letter-spacing:0.01em;">
+    ✦ <em>Sofía Zúñiga</em>
+  </p>
+</header>
+
+<!-- ─── CONTROLS BAR ─── -->
+<div class="controls-bar">
+
+  <div class="ctrl-group">
+    <label>N</label>
+    <input type="range" id="sN" min="20" max="200" value="150" step="10">
+    <span class="ctrl-val" id="lN">150</span>
+  </div>
+
+  <div class="ctrl-group">
+    <label>L</label>
+    <input type="range" id="sL" min="200" max="900" value="500" step="50">
+    <span class="ctrl-val" id="lL">500</span>
+  </div>
+
+  <div class="ctrl-group">
+    <label>R</label>
+    <div class="r-inline" id="rChips"></div>
+    <span class="ctrl-val" id="lR">0.50</span>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="ctrl-group">
+    <label>Energía inicial</label>
+    <input type="range" id="sE" min="0.2" max="6" value="1.5" step="0.1">
+    <span class="ctrl-val energy" id="lE">1.5×</span>
+  </div>
+
+  <div class="divider"></div>
+
+  <button class="btn btn-run" id="btnRun" onclick="toggleRun()">▶ Iniciar</button>
+  <button class="btn btn-rst" onclick="resetSim()">↺ Reset</button>
+
+  <div class="divider"></div>
+
+  <button class="btn btn-fig" onclick="openFigPanel()">📊 Generar Figuras 3–6</button>
+
+</div>
+
+<!-- ─── MAIN LAYOUT ─── -->
+<div class="sim-layout">
+
+  <!-- LEFT: animación de partículas -->
+  <div class="left-panel">
+    <div class="box-header">
+      <span class="box-header-title">Dinámica de partículas — azul (lento) → rojo (rápido)</span>
+      <div class="box-header-badges">
+        <div class="badge b-t">T = <span id="bT">—</span></div>
+        <div class="badge b-p">P = <span id="bP">—</span></div>
+      </div>
+    </div>
+    <canvas id="boxCanvas"></canvas>
+    <div class="live-stats">
+      <div class="live-stat">
+        <div class="ls-label">Temperatura T</div>
+        <div class="ls-val ls-T" id="vT">—</div>
+      </div>
+      <div class="live-stat">
+        <div class="ls-label">Presión P</div>
+        <div class="ls-val ls-P" id="vP">—</div>
+      </div>
+      <div class="live-stat">
+        <div class="ls-label">L_eff</div>
+        <div class="ls-val ls-Leff" id="vLeff">—</div>
+      </div>
+      <div class="live-stat">
+        <div class="ls-label">ℛ = PL_eff/NkT</div>
+        <div class="ls-val ls-R" id="vRatio">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: 4 gráficos en tiempo real -->
+  <div class="right-panel">
+
+    <!-- Celda 1: Histograma Maxwell -->
+    <div class="chart-cell">
+      <div class="cell-title">Distribución de velocidades f(v)</div>
+      <div class="cell-subtitle">Histograma simulado + curva Maxwell-Boltzmann teórica (rojo)</div>
+      <div class="chart-area">
+        <canvas id="grafMaxwell"></canvas>
+      </div>
+    </div>
+
+    <!-- Celda 2: Evolución de T -->
+    <div class="chart-cell">
+      <div class="cell-title">Temperatura T(t)</div>
+      <div class="cell-subtitle">Evolución temporal — equilibrio estadístico</div>
+      <div class="chart-area">
+        <canvas id="grafT"></canvas>
+      </div>
+    </div>
+
+    <!-- Celda 3: Evolución de P -->
+    <div class="chart-cell">
+      <div class="cell-title">Presión P(t)</div>
+      <div class="cell-subtitle">Impulso transferido a las paredes / tiempo</div>
+      <div class="chart-area">
+        <canvas id="grafP"></canvas>
+      </div>
+    </div>
+
+    <!-- Celda 4: Cociente ℛ -->
+    <div class="chart-cell">
+      <div class="cell-title">Cociente ℛ = P·L_eff / (N·k·T)</div>
+      <div class="cell-subtitle">Teoría predice ℛ → 1 (línea roja)</div>
+      <div class="chart-area">
+        <canvas id="grafRatio"></canvas>
+        <div class="ratio-overlay">ℛ̄ = <strong id="rAvg">—</strong>  ±<span id="rStd">—</span></div>
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- .sim-layout -->
+
+<!-- ════════════════════════════════════════════════════
+     PANEL DE FIGURAS 3–6
+════════════════════════════════════════════════════ -->
+<div id="figPanel">
+  <div id="figPanelInner">
+    <div id="figPanelHeader">
+      <h2>Generador de Figuras — Gas 1D de Discos Duros</h2>
+      <button class="btn btn-rst" style="margin-left:auto" onclick="closeFigPanel()">✕ Cerrar</button>
+    </div>
+
+    <div id="figTabs">
+      <div class="fig-tab active" data-fig="3" onclick="selectFig(3)">Fig. 3 · P·L<sub>eff</sub> vs T</div>
+      <div class="fig-tab" data-fig="4" onclick="selectFig(4)">Fig. 4 · Comparar R</div>
+      <div class="fig-tab" data-fig="5" onclick="selectFig(5)">Fig. 5 · P vs N</div>
+      <div class="fig-tab" data-fig="6" onclick="selectFig(6)">Fig. 6 · ℛ(t) en vivo</div>
+    </div>
+
+    <div id="figContent">
+      <!-- SIDEBAR -->
+      <div id="figSidebar">
+        <!-- Fig 3 params -->
+        <div class="fig-params" id="params3">
+          <div class="fig-section-title">Parámetros — Figura 3</div>
+          <div class="fig-param-group">
+            <label>N (partículas)</label>
+            <input type="range" id="f3N" min="50" max="200" step="10" value="150" oninput="document.getElementById('f3Nv').textContent=this.value">
+            <span class="fig-param-val" id="f3Nv">150</span>
+          </div>
+          <div class="fig-param-group">
+            <label>L (longitud caja)</label>
+            <input type="range" id="f3L" min="200" max="900" step="50" value="500" oninput="document.getElementById('f3Lv').textContent=this.value">
+            <span class="fig-param-val" id="f3Lv">500</span>
+          </div>
+          <div class="fig-param-group">
+            <label>R (radio)</label>
+            <select id="f3R">
+              <option value="0.1">0.1</option>
+              <option value="0.3">0.3</option>
+              <option value="0.5" selected>0.5</option>
+              <option value="0.8">0.8</option>
+              <option value="1.0">1.0</option>
+              <option value="1.5">1.5</option>
+            </select>
+          </div>
+          <div class="fig-param-group">
+            <label>Puntos a medir</label>
+            <input type="range" id="f3pts" min="5" max="20" step="1" value="10" oninput="document.getElementById('f3ptsv').textContent=this.value">
+            <span class="fig-param-val" id="f3ptsv">10</span>
+          </div>
+          <div class="fig-param-group">
+            <label>T_min (energía)</label>
+            <input type="range" id="f3Emin" min="0.2" max="1.5" step="0.1" value="0.3" oninput="document.getElementById('f3Eminv').textContent=(+this.value).toFixed(1)+'×'">
+            <span class="fig-param-val" id="f3Eminv">0.3×</span>
+          </div>
+          <div class="fig-param-group">
+            <label>T_max (energía)</label>
+            <input type="range" id="f3Emax" min="1.0" max="6.0" step="0.5" value="3.0" oninput="document.getElementById('f3Emaxv').textContent=(+this.value).toFixed(1)+'×'">
+            <span class="fig-param-val" id="f3Emaxv">3.0×</span>
+          </div>
+          <button class="btn btn-sweep" id="btnSweep3" onclick="startSweep(3)" style="margin-top:8px">⟳ Auto-barrer T</button>
+          <button class="btn btn-rst" onclick="clearFigChart(3)" style="margin-top:4px">↺ Limpiar</button>
+        </div>
+
+        <!-- Fig 4 params -->
+        <div class="fig-params" id="params4" style="display:none">
+          <div class="fig-section-title">Parámetros — Figura 4</div>
+          <div class="fig-param-group">
+            <label>N (fijo)</label>
+            <input type="range" id="f4N" min="50" max="200" step="10" value="150" oninput="document.getElementById('f4Nv').textContent=this.value">
+            <span class="fig-param-val" id="f4Nv">150</span>
+          </div>
+          <div class="fig-param-group">
+            <label>L (fijo)</label>
+            <input type="range" id="f4L" min="200" max="900" step="50" value="500" oninput="document.getElementById('f4Lv').textContent=this.value">
+            <span class="fig-param-val" id="f4Lv">500</span>
+          </div>
+          <div class="fig-param-group">
+            <label>R1 (primer radio)</label>
+            <select id="f4R1"><option value="0.3">0.3</option><option value="0.5" selected>0.5</option><option value="0.8">0.8</option><option value="1.0">1.0</option></select>
+          </div>
+          <div class="fig-param-group">
+            <label>R2 (segundo radio)</label>
+            <select id="f4R2"><option value="0.5">0.5</option><option value="0.8">0.8</option><option value="1.0" selected>1.0</option><option value="1.5">1.5</option></select>
+          </div>
+          <div class="fig-param-group">
+            <label>R3 (tercer radio)</label>
+            <select id="f4R3"><option value="0.8">0.8</option><option value="1.0">1.0</option><option value="1.5" selected>1.5</option><option value="2.0">2.0</option></select>
+          </div>
+          <div class="fig-param-group">
+            <label>Puntos por serie</label>
+            <input type="range" id="f4pts" min="5" max="15" step="1" value="8" oninput="document.getElementById('f4ptsv').textContent=this.value">
+            <span class="fig-param-val" id="f4ptsv">8</span>
+          </div>
+          <button class="btn btn-sweep" id="btnSweep4" onclick="startSweep(4)" style="margin-top:8px">⟳ Barrer las 3 series</button>
+          <button class="btn btn-rst" onclick="clearFigChart(4)" style="margin-top:4px">↺ Limpiar</button>
+        </div>
+
+        <!-- Fig 5 params -->
+        <div class="fig-params" id="params5" style="display:none">
+          <div class="fig-section-title">Parámetros — Figura 5</div>
+          <div class="fig-param-group">
+            <label>L (fijo)</label>
+            <input type="range" id="f5L" min="200" max="900" step="50" value="500" oninput="document.getElementById('f5Lv').textContent=this.value">
+            <span class="fig-param-val" id="f5Lv">500</span>
+          </div>
+          <div class="fig-param-group">
+            <label>R (radio fijo)</label>
+            <select id="f5R"><option value="0.1">0.1</option><option value="0.3">0.3</option><option value="0.5" selected>0.5</option><option value="0.8">0.8</option></select>
+          </div>
+          <div class="fig-param-group">
+            <label>N_min</label>
+            <input type="range" id="f5Nmin" min="20" max="80" step="10" value="30" oninput="document.getElementById('f5Nminv').textContent=this.value">
+            <span class="fig-param-val" id="f5Nminv">30</span>
+          </div>
+          <div class="fig-param-group">
+            <label>N_max</label>
+            <input type="range" id="f5Nmax" min="100" max="280" step="10" value="200" oninput="document.getElementById('f5Nmaxv').textContent=this.value">
+            <span class="fig-param-val" id="f5Nmaxv">200</span>
+          </div>
+          <div class="fig-param-group">
+            <label>Puntos N</label>
+            <input type="range" id="f5pts" min="5" max="15" step="1" value="8" oninput="document.getElementById('f5ptsv').textContent=this.value">
+            <span class="fig-param-val" id="f5ptsv">8</span>
+          </div>
+          <div class="fig-param-group">
+            <label>Energía inicial fija</label>
+            <input type="range" id="f5E" min="0.5" max="4.0" step="0.1" value="1.5" oninput="document.getElementById('f5Ev').textContent=(+this.value).toFixed(1)+'×'">
+            <span class="fig-param-val" id="f5Ev">1.5×</span>
+          </div>
+          <button class="btn btn-sweep" id="btnSweep5" onclick="startSweep(5)" style="margin-top:8px">⟳ Barrer N</button>
+          <button class="btn btn-rst" onclick="clearFigChart(5)" style="margin-top:4px">↺ Limpiar</button>
+        </div>
+
+        <!-- Fig 6 params -->
+        <div class="fig-params" id="params6" style="display:none">
+          <div class="fig-section-title">Parámetros — Figura 6</div>
+          <div class="fig-param-group">
+            <label>N</label>
+            <input type="range" id="f6N" min="50" max="200" step="10" value="150" oninput="document.getElementById('f6Nv').textContent=this.value">
+            <span class="fig-param-val" id="f6Nv">150</span>
+          </div>
+          <div class="fig-param-group">
+            <label>L</label>
+            <input type="range" id="f6L" min="200" max="900" step="50" value="500" oninput="document.getElementById('f6Lv').textContent=this.value">
+            <span class="fig-param-val" id="f6Lv">500</span>
+          </div>
+          <div class="fig-param-group">
+            <label>R</label>
+            <select id="f6R"><option value="0.1">0.1</option><option value="0.3">0.3</option><option value="0.5" selected>0.5</option><option value="0.8">0.8</option><option value="1.0">1.0</option><option value="1.5">1.5</option></select>
+          </div>
+          <div class="fig-param-group">
+            <label>Energía inicial</label>
+            <input type="range" id="f6E" min="0.3" max="5.0" step="0.1" value="1.5" oninput="document.getElementById('f6Ev').textContent=(+this.value).toFixed(1)+'×'">
+            <span class="fig-param-val" id="f6Ev">1.5×</span>
+          </div>
+          <button class="btn btn-sweep" id="btnSweep6" onclick="startSweep(6)" style="margin-top:8px">▶ Iniciar simulación</button>
+          <button class="btn btn-rst" onclick="stopFigSweep(); clearFigChart(6)" style="margin-top:4px">↺ Detener / Limpiar</button>
+          <div style="margin-top:10px; font-family:'JetBrains Mono',monospace; font-size:0.67rem; color:var(--muted)">
+            ℛ̄ actual: <strong id="f6RatioAvg" style="color:var(--verde)">—</strong><br>
+            ±σ: <strong id="f6RatioStd" style="color:var(--muted)">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHART AREA -->
+      <div id="figChartArea">
+        <div class="fig-chart-title" id="figChartTitle">Fig. 3 · Presión corregida P·L<sub>eff</sub> en función de T</div>
+        <div class="fig-chart-sub" id="figChartSub">Puntos simulados + ajuste lineal (P·L<sub>eff</sub> = N k<sub>B</sub> T)</div>
+        <div class="fig-chart-wrap">
+          <canvas id="figCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div id="figStatus">
+      <span id="figStatusText">Selecciona una figura y presiona el botón de barrido.</span>
+      <div class="fig-progress"><div class="fig-progress-bar" id="figProgressBar" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  DEFINICIÓN DE RADIOS
+// ══════════════════════════════════════════════════
+var R_DEFS = [
+  { r:0.1,  label:'0.1',  color:'#2563eb' },
+  { r:0.3,  label:'0.3',  color:'#0d9488' },
+  { r:0.5,  label:'0.5',  color:'#16a34a' },
+  { r:0.8,  label:'0.8',  color:'#ca8a04' },
+  { r:1.0,  label:'1.0',  color:'#ea580c' },
+  { r:1.5,  label:'1.5',  color:'#9333ea' },
+  { r:2.0,  label:'2.0',  color:'#be185d' },
+  { r:2.5,  label:'2.5',  color:'#b45309' }
+];
+
+// ══════════════════════════════════════════════════
+//  ESTADO
+// ══════════════════════════════════════════════════
+var S = {
+  N:150, R:0.5, L:500, m:1.0, k:1.0, rIdx:2,
+  pos:[], vel:[],
+  pWall:0, tWall:0, colPared:0,
+  running:false, raf:null, frame:0, pasos:0,
+  // historiales en tiempo real
+  histT:[], histP:[], histRatio:[],
+  maxHist: 200,
+  // charts
+  cMaxwell:null, cT:null, cP:null, cRatio:null
+};
+
+// ══════════════════════════════════════════════════
+//  CHIPS DE R
+// ══════════════════════════════════════════════════
+function buildChips() {
+  var wrap = document.getElementById('rChips');
+  wrap.innerHTML = '';
+  R_DEFS.forEach(function(def, idx) {
+    var chip = document.createElement('div');
+    chip.className = 'r-chip-sm' + (idx === S.rIdx ? ' active' : '');
+    chip.title = 'R = ' + def.label;
+    chip.style.borderColor = idx === S.rIdx ? def.color : 'transparent';
+    chip.innerHTML =
+      '<svg width="12" height="12" viewBox="0 0 12 12">'
+      + '<circle cx="6" cy="6" r="5" fill="' + def.color + '"/></svg>'
+      + def.label;
+    chip.addEventListener('click', function() { selectR(idx); });
+    wrap.appendChild(chip);
+  });
+}
+
+function selectR(idx) {
+  S.rIdx = idx; S.R = R_DEFS[idx].r;
+  document.getElementById('lR').textContent = R_DEFS[idx].label;
+  document.querySelectorAll('.r-chip-sm').forEach(function(c,i){
+    c.classList.toggle('active', i===idx);
+    c.style.borderColor = i===idx ? R_DEFS[idx].color : 'transparent';
+  });
+  resetSim();
+}
+
+// ══════════════════════════════════════════════════
+//  SLIDERS
+// ══════════════════════════════════════════════════
+document.getElementById('sN').addEventListener('input', function(){
+  document.getElementById('lN').textContent = this.value; resetSim();
+});
+document.getElementById('sL').addEventListener('input', function(){
+  document.getElementById('lL').textContent = this.value; resetSim();
+});
+document.getElementById('sE').addEventListener('input', function(){
+  document.getElementById('lE').textContent = (+this.value).toFixed(1) + '×';
+  if(S.pos.length > 0) scaleEnergy(+this.value);
+});
+
+// ══════════════════════════════════════════════════
+//  FÍSICA
+// ══════════════════════════════════════════════════
+function getLeff() { return S.L - 2 * S.N * S.R; }
+function getT()    { var s=0; for(var i=0;i<S.N;i++) s+=S.vel[i]*S.vel[i]; return S.m*s/(S.N*S.k); }
+function getP()    { return S.tWall > 1 ? S.pWall/(2*S.tWall) : 0; }
+
+function scaleEnergy(factor) {
+  // factor es la escala de velocidades deseada (target_ke_ratio)
+  var Tcurr = getT();
+  if(Tcurr < 1e-6) return;
+  // Velocidad base: definimos v0 = 2.0 como energía de referencia (E=1×)
+  var v0sq = 2.0;
+  var targetT = v0sq * factor * factor;
+  var scale = Math.sqrt(targetT / Tcurr);
+  for(var i=0;i<S.N;i++) S.vel[i] *= scale;
+  var vcm=0; for(var i=0;i<S.N;i++) vcm+=S.vel[i]; vcm/=S.N;
+  for(var i=0;i<S.N;i++) S.vel[i]-=vcm;
+  S.pWall=0; S.tWall=0;
+}
+
+function init() {
+  S.N = +document.getElementById('sN').value;
+  S.L = +document.getElementById('sL').value;
+  var Leff = getLeff();
+  if(Leff <= 15) {
+    alert('Empaquetamiento demasiado alto — L_eff ≤ 15.\nReduce N o R, o aumenta L.');
+    return false;
+  }
+  S.pos=[]; S.vel=[];
+  S.pWall=0; S.tWall=0; S.colPared=0; S.frame=0; S.pasos=0;
+  S.histT=[]; S.histP=[]; S.histRatio=[];
+  var gap = Leff / (S.N + 1);
+  var E0 = +document.getElementById('sE').value;
+  for(var i=0; i<S.N; i++) {
+    S.pos.push(S.R + (i+1)*gap + i*2*S.R);
+    S.vel.push((Math.random()>0.5?1:-1) * E0 * (0.8 + Math.random()*0.4));
+  }
+  var vcm=0; for(var i=0;i<S.N;i++) vcm+=S.vel[i]; vcm/=S.N;
+  for(var i=0;i<S.N;i++) S.vel[i]-=vcm;
+  return true;
+}
+
+function resetSim() {
+  if(S.running) { cancelAnimationFrame(S.raf); S.running=false; document.getElementById('btnRun').textContent='▶ Iniciar'; }
+  S.pos=[]; S.vel=[];
+  S.pWall=0; S.tWall=0; S.colPared=0; S.frame=0; S.pasos=0;
+  S.histT=[]; S.histP=[]; S.histRatio=[];
+  clearCharts();
+  updateLiveStats();
+}
+
+function step(dt) {
+  var N=S.N, R=S.R, L=S.L, sigma=2*R;
+  for(var i=0;i<N;i++) S.pos[i]+=S.vel[i]*dt;
+  for(var i=0;i<N;i++) {
+    if(S.pos[i]-R < 0) {
+      S.pWall += 2*S.m*Math.abs(S.vel[i]);
+      S.vel[i] = Math.abs(S.vel[i]); S.pos[i]=R; S.colPared++;
+    }
+    if(S.pos[i]+R > L) {
+      S.pWall += 2*S.m*Math.abs(S.vel[i]);
+      S.vel[i] = -Math.abs(S.vel[i]); S.pos[i]=L-R; S.colPared++;
+    }
+  }
+  // sort & collide
+  var idx=[]; for(var i=0;i<N;i++) idx.push(i);
+  idx.sort(function(a,b){ return S.pos[a]-S.pos[b]; });
+  for(var k=0;k<N-1;k++){
+    var a=idx[k], b=idx[k+1], d=S.pos[b]-S.pos[a];
+    if(d < sigma){
+      var tmp=S.vel[a]; S.vel[a]=S.vel[b]; S.vel[b]=tmp;
+      var ov=(sigma-d)/2+0.005; S.pos[a]-=ov; S.pos[b]+=ov;
+    }
+  }
+  S.tWall+=dt; S.pasos++;
+}
+
+// ══════════════════════════════════════════════════
+//  DIBUJO DE LA CAJA
+// ══════════════════════════════════════════════════
+function drawBox() {
+  var c = document.getElementById('boxCanvas');
+  var W = c.offsetWidth, H = c.offsetHeight;
+  if(!W || !H) return;
+  var dpr = window.devicePixelRatio || 1;
+  if(c.width !== W*dpr || c.height !== H*dpr) { c.width=W*dpr; c.height=H*dpr; }
+  var ctx = c.getContext('2d');
+  ctx.save(); ctx.scale(dpr, dpr);
+
+  // fondo degradado
+  var bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0d1117'); bg.addColorStop(1,'#10161e');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  // paredes
+  ctx.strokeStyle='#fbbf24'; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.moveTo(1,0); ctx.lineTo(1,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W-1,0); ctx.lineTo(W-1,H); ctx.stroke();
+  // wall glow
+  var glowL=ctx.createLinearGradient(0,0,20,0);
+  glowL.addColorStop(0,'rgba(251,191,36,0.18)'); glowL.addColorStop(1,'rgba(251,191,36,0)');
+  ctx.fillStyle=glowL; ctx.fillRect(0,0,22,H);
+  var glowR=ctx.createLinearGradient(W,0,W-20,0);
+  glowR.addColorStop(0,'rgba(251,191,36,0.18)'); glowR.addColorStop(1,'rgba(251,191,36,0)');
+  ctx.fillStyle=glowR; ctx.fillRect(W-22,0,22,H);
+
+  var sc = W / S.L;
+  var vmax=0; for(var i=0;i<S.N;i++) if(Math.abs(S.vel[i])>vmax) vmax=Math.abs(S.vel[i]);
+  vmax=vmax||1;
+  var rVis = Math.max(3, S.R*sc*0.9);
+  var cy = H/2;
+
+  for(var i=0;i<S.N;i++){
+    var sp = Math.abs(S.vel[i])/vmax;  // 0=slow, 1=fast
+    // color: blue(slow) → cyan → green → yellow → red(fast)
+    var r,g,b;
+    if(sp < 0.33){
+      var t=sp/0.33;
+      r=Math.round(30+t*0);   g=Math.round(80+t*150); b=Math.round(220-t*30);
+    } else if(sp < 0.66){
+      var t=(sp-0.33)/0.33;
+      r=Math.round(30+t*210); g=Math.round(230-t*100); b=Math.round(190-t*180);
+    } else {
+      var t=(sp-0.66)/0.34;
+      r=Math.round(240-t*10); g=Math.round(130-t*90);  b=Math.round(10);
+    }
+    var x = S.pos[i]*sc;
+    // glow halo
+    var grd = ctx.createRadialGradient(x,cy,rVis*0.3,x,cy,rVis*1.8);
+    grd.addColorStop(0,'rgba('+r+','+g+','+b+',0.25)');
+    grd.addColorStop(1,'rgba('+r+','+g+','+b+',0)');
+    ctx.beginPath(); ctx.arc(x,cy,rVis*1.8,0,2*Math.PI); ctx.fillStyle=grd; ctx.fill();
+    // disc
+    ctx.beginPath(); ctx.arc(x,cy,rVis,0,2*Math.PI);
+    ctx.fillStyle='rgba('+r+','+g+','+b+',0.92)';
+    ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.18)'; ctx.lineWidth=0.8; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════════
+//  ESTADÍSTICAS EN VIVO
+// ══════════════════════════════════════════════════
+function updateLiveStats() {
+  var T=getT(), P=getP(), Leff=getLeff();
+  var ratio=(T>0.001&&P>0.001) ? P*Leff/(S.N*S.k*T) : 0;
+
+  var fmt = function(x,d){ return x>0?x.toFixed(d):'—'; };
+  document.getElementById('vT').textContent    = fmt(T,4);
+  document.getElementById('vP').textContent    = fmt(P,4);
+  document.getElementById('vLeff').textContent = Leff.toFixed(1);
+  document.getElementById('vRatio').textContent= ratio>0?ratio.toFixed(4):'—';
+  document.getElementById('bT').textContent    = fmt(T,3);
+  document.getElementById('bP').textContent    = fmt(P,3);
+
+  // accumulate history
+  if(T>0.001){
+    S.histT.push(T);  if(S.histT.length>S.maxHist) S.histT.shift();
+    S.histP.push(P>0?P:0); if(S.histP.length>S.maxHist) S.histP.shift();
+    if(ratio>0){ S.histRatio.push(ratio); if(S.histRatio.length>S.maxHist) S.histRatio.shift(); }
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  LOOP PRINCIPAL
+// ══════════════════════════════════════════════════
+function loop() {
+  for(var i=0;i<12;i++) step(0.04);
+  S.frame++;
+  if(S.frame%2===0)  drawBox();
+  if(S.frame%10===0) updateLiveStats();
+  if(S.frame%18===0) {
+    updateMaxwellChart();
+    updateTChart();
+    updatePChart();
+    updateRatioChart();
+  }
+  S.raf = requestAnimationFrame(loop);
+}
+
+function toggleRun() {
+  var btn = document.getElementById('btnRun');
+  if(S.running){
+    S.running=false; cancelAnimationFrame(S.raf);
+    btn.textContent='▶ Iniciar';
+  } else {
+    if(S.pos.length===0){ if(!init()) return; }
+    S.running=true; btn.textContent='⏸ Pausar';
+    S.raf = requestAnimationFrame(loop);
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  GRÁFICO 1: MAXWELL-BOLTZMANN
+// ══════════════════════════════════════════════════
+function updateMaxwellChart() {
+  if(!S.cMaxwell || S.vel.length===0) return;
+  var T = getT(); if(T<1e-6) return;
+  var vels = S.vel;
+  // rango fijo basado en sigma_v = sqrt(kT/m)
+  var sigma = Math.sqrt(S.k*T/S.m);
+  var vrange = Math.max(4*sigma, 1);
+  var nbins = 40, dv = 2*vrange/nbins, vmin=-vrange;
+  var bins = new Array(nbins).fill(0);
+  for(var i=0;i<vels.length;i++){
+    var b = Math.floor((vels[i]-vmin)/dv);
+    if(b>=0 && b<nbins) bins[b]++;
+  }
+  var labels=[], histData=[], theoryData=[];
+  var norm = Math.sqrt(S.m/(2*Math.PI*S.k*T));
+  for(var i=0;i<nbins;i++){
+    var vc = vmin+(i+0.5)*dv;
+    labels.push(vc.toFixed(1));
+    histData.push(bins[i]/(vels.length*dv));
+    theoryData.push(norm*Math.exp(-S.m*vc*vc/(2*S.k*T)));
+  }
+  S.cMaxwell.data.labels = labels;
+  S.cMaxwell.data.datasets[0].data = histData;
+  S.cMaxwell.data.datasets[1].data = theoryData;
+  S.cMaxwell.update('none');
+}
+
+function buildMaxwellChart() {
+  var ctx = document.getElementById('grafMaxwell').getContext('2d');
+  S.cMaxwell = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:[],
+      datasets:[
+        { label:'f(v) simulación', data:[],
+          backgroundColor:'rgba(0,70,127,0.50)', borderColor:'rgba(0,70,127,0.75)', borderWidth:0.8,
+          barPercentage:1.0, categoryPercentage:1.0 },
+        { label:'Maxwell-Boltzmann', data:[], type:'line',
+          borderColor:'#c0392b', borderWidth:2.2, pointRadius:0, fill:false, tension:0.35 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{ display:true, position:'top',
+          labels:{font:{family:'JetBrains Mono',size:9},color:'#6b6760',boxWidth:16,padding:8} }
+      },
+      scales:{
+        x:{ ticks:{maxTicksLimit:7,color:'#8b949e',font:{size:8,family:'JetBrains Mono'}},
+            grid:{color:'rgba(0,0,0,0.04)'},
+            title:{display:true,text:'v',color:'#6b6760',font:{size:9,style:'italic'}} },
+        y:{ beginAtZero:true,
+            ticks:{maxTicksLimit:5,color:'#8b949e',font:{size:8,family:'JetBrains Mono'}},
+            grid:{color:'rgba(0,0,0,0.05)'},
+            title:{display:true,text:'f(v)',color:'#6b6760',font:{size:9,style:'italic'}} }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+//  GRÁFICO 2: EVOLUCIÓN DE T
+// ══════════════════════════════════════════════════
+function updateTChart() {
+  if(!S.cT || S.histT.length<2) return;
+  var labels = S.histT.map(function(_,i){ return i; });
+  S.cT.data.labels = labels;
+  S.cT.data.datasets[0].data = S.histT.slice();
+  // Línea de T promedio
+  var avg = S.histT.reduce(function(a,b){return a+b;},0)/S.histT.length;
+  S.cT.data.datasets[1].data = labels.map(function(){return avg;});
+  S.cT.update('none');
+}
+
+function buildTChart() {
+  var ctx = document.getElementById('grafT').getContext('2d');
+  S.cT = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:[],
+      datasets:[
+        { label:'T(t)', data:[], borderColor:'#e8a020',
+          backgroundColor:'rgba(232,160,32,0.12)', borderWidth:1.8,
+          pointRadius:0, fill:true, tension:0.2 },
+        { label:'⟨T⟩', data:[], borderColor:'rgba(232,160,32,0.55)',
+          borderWidth:1.2, borderDash:[6,4], pointRadius:0, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{ display:true, position:'top',
+          labels:{font:{family:'JetBrains Mono',size:9},color:'#6b6760',boxWidth:16,padding:8} }
+      },
+      scales:{
+        x:{ display:false },
+        y:{ beginAtZero:true,
+            ticks:{maxTicksLimit:5,color:'#8b949e',font:{size:8,family:'JetBrains Mono'}},
+            grid:{color:'rgba(0,0,0,0.05)'},
+            title:{display:true,text:'T',color:'#6b6760',font:{size:9,style:'italic'}} }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+//  GRÁFICO 3: EVOLUCIÓN DE P
+// ══════════════════════════════════════════════════
+function updatePChart() {
+  if(!S.cP || S.histP.length<2) return;
+  var labels = S.histP.map(function(_,i){ return i; });
+  S.cP.data.labels = labels;
+  S.cP.data.datasets[0].data = S.histP.slice();
+  // Línea de Tonks teórica
+  var T_avg = S.histT.length>0 ? S.histT.reduce(function(a,b){return a+b;},0)/S.histT.length : 0;
+  var Leff = getLeff();
+  var P_theory = T_avg>0 ? S.N*S.k*T_avg/Leff : 0;
+  S.cP.data.datasets[1].data = labels.map(function(){ return P_theory; });
+  S.cP.update('none');
+}
+
+function buildPChart() {
+  var ctx = document.getElementById('grafP').getContext('2d');
+  S.cP = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:[],
+      datasets:[
+        { label:'P(t)', data:[], borderColor:'#58a6ff',
+          backgroundColor:'rgba(88,166,255,0.10)', borderWidth:1.8,
+          pointRadius:0, fill:true, tension:0.2 },
+        { label:'P_Tonks', data:[], borderColor:'#c0392b',
+          borderWidth:1.5, borderDash:[7,4], pointRadius:0, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{ display:true, position:'top',
+          labels:{font:{family:'JetBrains Mono',size:9},color:'#6b6760',boxWidth:16,padding:8} }
+      },
+      scales:{
+        x:{ display:false },
+        y:{ beginAtZero:true,
+            ticks:{maxTicksLimit:5,color:'#8b949e',font:{size:8,family:'JetBrains Mono'}},
+            grid:{color:'rgba(0,0,0,0.05)'},
+            title:{display:true,text:'P',color:'#6b6760',font:{size:9,style:'italic'}} }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+//  GRÁFICO 4: COCIENTE ℛ
+// ══════════════════════════════════════════════════
+function updateRatioChart() {
+  if(!S.cRatio || S.histRatio.length<2) return;
+  var labels = S.histRatio.map(function(_,i){ return i; });
+  S.cRatio.data.labels = labels;
+  S.cRatio.data.datasets[0].data = S.histRatio.slice();
+  S.cRatio.data.datasets[1].data = labels.map(function(){ return 1; });
+  S.cRatio.update('none');
+  // update overlay stats
+  var arr = S.histRatio;
+  var avg = arr.reduce(function(a,b){return a+b;},0)/arr.length;
+  var variance = arr.reduce(function(a,v){return a+(v-avg)*(v-avg);},0)/arr.length;
+  var std = Math.sqrt(variance);
+  document.getElementById('rAvg').textContent = avg.toFixed(4);
+  document.getElementById('rStd').textContent = std.toFixed(4);
+}
+
+function buildRatioChart() {
+  var ctx = document.getElementById('grafRatio').getContext('2d');
+  S.cRatio = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:[],
+      datasets:[
+        { label:'ℛ(t)', data:[], borderColor:'#3fb950',
+          backgroundColor:'rgba(63,185,80,0.10)', borderWidth:1.8,
+          pointRadius:0, fill:true, tension:0.2 },
+        { label:'ℛ = 1 (teoría)', data:[], borderColor:'#c0392b',
+          borderWidth:2, borderDash:[8,5], pointRadius:0, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{ display:true, position:'top',
+          labels:{font:{family:'JetBrains Mono',size:9},color:'#6b6760',boxWidth:16,padding:8} }
+      },
+      scales:{
+        x:{ display:false },
+        y:{
+          suggestedMin:0.7, suggestedMax:1.3,
+          ticks:{maxTicksLimit:5,color:'#8b949e',font:{size:8,family:'JetBrains Mono'}},
+          grid:{color:'rgba(0,0,0,0.05)'},
+          title:{display:true,text:'ℛ',color:'#6b6760',font:{size:9,style:'italic'}}
+        }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+//  LIMPIEZA DE GRÁFICOS
+// ══════════════════════════════════════════════════
+function clearCharts() {
+  [S.cMaxwell, S.cT, S.cP, S.cRatio].forEach(function(c){
+    if(!c) return;
+    c.data.labels=[];
+    c.data.datasets.forEach(function(d){ d.data=[]; });
+    c.update('none');
+  });
+  document.getElementById('rAvg').textContent='—';
+  document.getElementById('rStd').textContent='—';
+  ['vT','vP','vRatio','bT','bP'].forEach(function(id){
+    document.getElementById(id).textContent='—';
+  });
+  document.getElementById('vLeff').textContent='—';
+}
+
+// ══════════════════════════════════════════════════
+//  PANEL DE FIGURAS 3–6
+// ══════════════════════════════════════════════════
+var FIG = {
+  currentFig: 3,
+  chart: null,
+  sweeping: false,
+  sweepRaf: null,
+  sweepQueue: [],    // array of {params, onDone} steps
+  sweepIdx: 0,
+  // figure data
+  data3: { pts: [] },
+  data4: { series: [{pts:[]},{pts:[]},{pts:[]}], rVals:[0.5,1.0,1.5] },
+  data5: { pts: [] },
+  data6: { hist: [] },
+  // mini-sim state (runs inside panel, independent)
+  sim: { pos:[], vel:[], pWall:0, tWall:0, N:150, R:0.5, L:500, m:1.0, k:1.0 }
+};
+
+var FIG_COLORS = ['#1d4ed8','#16a34a','#9333ea','#ea580c','#0891b2'];
+
+function closeFigPanel() {
+  stopFigSweep();
+  document.getElementById('figPanel').classList.remove('open');
+}
+
+function selectFig(n) {
+  stopFigSweep();
+  FIG.currentFig = n;
+  document.querySelectorAll('.fig-tab').forEach(function(t){
+    t.classList.toggle('active', +t.dataset.fig === n);
+  });
+  document.querySelectorAll('.fig-params').forEach(function(p){ p.style.display='none'; });
+  document.getElementById('params'+n).style.display='flex';
+  document.getElementById('params'+n).style.flexDirection='column';
+  document.getElementById('params'+n).style.gap='0.7rem';
+  buildFigChart(n);
+  renderFigChart(n);
+  setFigStatus('Listo. Ajusta los parámetros y presiona el botón de barrido.', 0);
+}
+
+// ── Mini-simulación (síncrona, sin RAF, solo física) ──
+function figSimInit(N, L, R, E0) {
+  var fs = FIG.sim;
+  fs.N=N; fs.L=L; fs.R=R; fs.m=1.0; fs.k=1.0;
+  fs.pos=[]; fs.vel=[]; fs.pWall=0; fs.tWall=0;
+  var Leff = L - 2*N*R;
+  if(Leff <= 5) return false;
+  var gap = Leff/(N+1);
+  for(var i=0;i<N;i++){
+    fs.pos.push(R + (i+1)*gap + i*2*R);
+    fs.vel.push((Math.random()>0.5?1:-1)*E0*(0.8+Math.random()*0.4));
+  }
+  var vcm=0; for(var i=0;i<N;i++) vcm+=fs.vel[i]; vcm/=N;
+  for(var i=0;i<N;i++) fs.vel[i]-=vcm;
+  return true;
+}
+
+function figSimStep(dt) {
+  var fs=FIG.sim, N=fs.N, R=fs.R, L=fs.L, sigma=2*R;
+  for(var i=0;i<N;i++) fs.pos[i]+=fs.vel[i]*dt;
+  for(var i=0;i<N;i++){
+    if(fs.pos[i]-R<0){ fs.pWall+=2*fs.m*Math.abs(fs.vel[i]); fs.vel[i]=Math.abs(fs.vel[i]); fs.pos[i]=R; }
+    if(fs.pos[i]+R>L){ fs.pWall+=2*fs.m*Math.abs(fs.vel[i]); fs.vel[i]=-Math.abs(fs.vel[i]); fs.pos[i]=L-R; }
+  }
+  var idx=[]; for(var i=0;i<N;i++) idx.push(i);
+  idx.sort(function(a,b){return fs.pos[a]-fs.pos[b];});
+  for(var k=0;k<N-1;k++){
+    var a=idx[k],b=idx[k+1],d=fs.pos[b]-fs.pos[a];
+    if(d<sigma){ var tmp=fs.vel[a];fs.vel[a]=fs.vel[b];fs.vel[b]=tmp;
+      var ov=(sigma-d)/2+0.005; fs.pos[a]-=ov; fs.pos[b]+=ov; }
+  }
+  fs.tWall+=dt;
+}
+
+function figSimRunSteps(n, dt) {
+  for(var i=0;i<n;i++) figSimStep(dt);
+}
+
+function figSimGetT() {
+  var fs=FIG.sim, s=0;
+  for(var i=0;i<fs.N;i++) s+=fs.vel[i]*fs.vel[i];
+  return fs.m*s/(fs.N*fs.k);
+}
+function figSimGetP() {
+  return FIG.sim.tWall>0.5 ? FIG.sim.pWall/(2*FIG.sim.tWall) : 0;
+}
+function figSimGetLeff() { return FIG.sim.L - 2*FIG.sim.N*FIG.sim.R; }
+
+// ── Measure one (T, P) point: thermalize then measure ──
+// Returns {T, P, Leff}; runs synchronously via chunked steps
+// We use a queue/async pattern via requestAnimationFrame to avoid freezing UI
+function measurePoint(N, L, R, E0, onResult) {
+  if(!figSimInit(N, L, R, E0)){ onResult(null); return; }
+  // thermalize: 3000 steps
+  var thermalSteps = 3000, measureSteps = 5000;
+  var dt = 0.04, chunk = 200, done = 0;
+  var phase = 'thermal';
+
+  function tick() {
+    if(!FIG.sweeping){ return; }
+    if(phase==='thermal'){
+      figSimRunSteps(Math.min(chunk, thermalSteps-done), dt);
+      done+=chunk;
+      if(done>=thermalSteps){
+        // reset pressure accumulator for clean measurement
+        FIG.sim.pWall=0; FIG.sim.tWall=0;
+        done=0; phase='measure';
+      }
+    } else {
+      figSimRunSteps(Math.min(chunk, measureSteps-done), dt);
+      done+=chunk;
+      if(done>=measureSteps){
+        var T=figSimGetT(), P=figSimGetP(), Leff=figSimGetLeff();
+        onResult({T:T, P:P, Leff:Leff});
+        return;
+      }
+    }
+    FIG.sweepRaf = requestAnimationFrame(tick);
+  }
+  FIG.sweepRaf = requestAnimationFrame(tick);
+}
+
+// ── LINEAR REGRESSION ──
+function linReg(xs, ys) {
+  var n=xs.length; if(n<2) return {slope:0,intercept:0,r2:0};
+  var sx=0,sy=0,sxy=0,sxx=0;
+  for(var i=0;i<n;i++){sx+=xs[i];sy+=ys[i];sxy+=xs[i]*ys[i];sxx+=xs[i]*xs[i];}
+  var slope=(n*sxy-sx*sy)/(n*sxx-sx*sx);
+  var intercept=(sy-slope*sx)/n;
+  var ymean=sy/n, ssTot=0, ssRes=0;
+  for(var i=0;i<n;i++){ssTot+=(ys[i]-ymean)*(ys[i]-ymean); ssRes+=(ys[i]-slope*xs[i]-intercept)*(ys[i]-slope*xs[i]-intercept);}
+  var r2 = ssTot>0 ? 1-ssRes/ssTot : 1;
+  return {slope:slope, intercept:intercept, r2:r2};
+}
+
+// ══ FIGURE CHART BUILD ══
+function buildFigChart(n) {
+  if(FIG.chart){ FIG.chart.destroy(); FIG.chart=null; }
+  var ctx = document.getElementById('figCanvas').getContext('2d');
+  var cfg;
+  if(n===3){
+    cfg = {
+      type:'scatter',
+      data:{ datasets:[
+        { label:'P·L_eff simulado', data:[], backgroundColor:'rgba(29,78,216,0.75)', pointRadius:7, pointHoverRadius:9 },
+        { label:'Ajuste lineal', data:[], type:'line', borderColor:'#c0392b', borderWidth:2.5, pointRadius:0, fill:false },
+        { label:'Teoría N·k_B·T', data:[], type:'line', borderColor:'rgba(192,57,43,0.35)', borderDash:[8,5], borderWidth:1.5, pointRadius:0, fill:false }
+      ]},
+      options: figScatterOpts('T', 'P · L_eff', 'Figura 3: P·L_eff vs T (línea roja = Tonks)')
+    };
+  } else if(n===4){
+    var R1=+document.getElementById('f4R1').value||0.5;
+    var R2=+document.getElementById('f4R2').value||1.0;
+    var R3=+document.getElementById('f4R3').value||1.5;
+    cfg = {
+      type:'scatter',
+      data:{ datasets:[
+        { label:'R='+R1, data:[], backgroundColor:FIG_COLORS[0], pointRadius:7, pointStyle:'circle' },
+        { label:'R='+R2, data:[], backgroundColor:FIG_COLORS[1], pointRadius:7, pointStyle:'rectRot' },
+        { label:'R='+R3, data:[], backgroundColor:FIG_COLORS[2], pointRadius:7, pointStyle:'triangle' },
+        { label:'Tonks P·L_eff=NkT', data:[], type:'line', borderColor:'#c0392b', borderWidth:2.5, pointRadius:0, fill:false, borderDash:[8,4] }
+      ]},
+      options: figScatterOpts('T', 'P · L_eff', 'Figura 4: Comparación de radios — todos colapsan en P·L_eff = NkT')
+    };
+  } else if(n===5){
+    cfg = {
+      type:'scatter',
+      data:{ datasets:[
+        { label:'P simulado', data:[], backgroundColor:'rgba(29,78,216,0.8)', pointRadius:7 },
+        { label:'Tonks (ec. 25)', data:[], type:'line', borderColor:'#c0392b', borderWidth:2.5, pointRadius:0, fill:false },
+        { label:'Gas ideal (P=NkT/L)', data:[], type:'line', borderColor:'#374151', borderWidth:1.5, borderDash:[7,4], pointRadius:0, fill:false }
+      ]},
+      options: figScatterOpts('N', 'P', 'Figura 5: Presión P vs N — desviación del gas ideal por volumen excluido')
+    };
+  } else { // n===6
+    cfg = {
+      type:'line',
+      data:{ datasets:[
+        { label:'ℛ(t)', data:[], borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,0.10)', borderWidth:2, pointRadius:0, fill:true, tension:0.2 },
+        { label:'ℛ = 1 (teoría)', data:[], borderColor:'#c0392b', borderWidth:2, borderDash:[8,5], pointRadius:0, fill:false }
+      ]},
+      options: figLineOpts('Tiempo (pasos)', 'ℛ = P·L_eff/(NkT)', 'Figura 6: Cociente ℛ — converge a 1 tras termalización')
+    };
+  }
+  FIG.chart = new Chart(ctx, cfg);
+}
+
+function figScatterOpts(xlabel, ylabel, title) {
+  return {
+    responsive:true, maintainAspectRatio:false, animation:false,
+    plugins:{
+      legend:{ display:true, position:'top', labels:{font:{family:'JetBrains Mono',size:10},color:'#374151',boxWidth:18,padding:10} },
+      title:{ display:false }
+    },
+    scales:{
+      x:{ type:'linear',
+          title:{display:true, text:xlabel, color:'#374151', font:{size:11,style:'italic',family:'JetBrains Mono'}},
+          ticks:{color:'#6b6760',font:{size:9,family:'JetBrains Mono'}},
+          grid:{color:'rgba(0,0,0,0.06)'} },
+      y:{ beginAtZero:true,
+          title:{display:true, text:ylabel, color:'#374151', font:{size:11,style:'italic',family:'JetBrains Mono'}},
+          ticks:{color:'#6b6760',font:{size:9,family:'JetBrains Mono'}},
+          grid:{color:'rgba(0,0,0,0.06)'} }
+    }
+  };
+}
+function figLineOpts(xlabel, ylabel, title) {
+  var o = figScatterOpts(xlabel, ylabel, title);
+  o.scales.x.type='linear'; o.scales.y.suggestedMin=0.5; o.scales.y.suggestedMax=1.5;
+  return o;
+}
+
+function renderFigChart(n) {
+  if(!FIG.chart) return;
+  if(n===3){
+    var pts = FIG.data3.pts;
+    FIG.chart.data.datasets[0].data = pts.map(function(p){return {x:p.T, y:p.PLeff};});
+    // regression
+    var xs=pts.map(function(p){return p.T;}), ys=pts.map(function(p){return p.PLeff;});
+    var reg = linReg(xs,ys);
+    var Tmax=xs.length>0?Math.max.apply(null,xs)*1.1:5;
+    FIG.chart.data.datasets[1].data=[{x:0,y:reg.intercept},{x:Tmax,y:reg.slope*Tmax+reg.intercept}];
+    // theory
+    var N=+document.getElementById('f3N').value||150, k=1;
+    FIG.chart.data.datasets[2].data=[{x:0,y:0},{x:Tmax,y:N*k*Tmax}];
+    // update label with R²
+    FIG.chart.data.datasets[1].label = pts.length>1 ? 'Ajuste: pendiente='+reg.slope.toFixed(1)+', R²='+reg.r2.toFixed(4) : 'Ajuste lineal';
+  } else if(n===4){
+    [0,1,2].forEach(function(si){
+      var pts=FIG.data4.series[si].pts;
+      FIG.chart.data.datasets[si].data = pts.map(function(p){return {x:p.T, y:p.PLeff};});
+    });
+    // single theory line
+    var allT=[]; FIG.data4.series.forEach(function(s){s.pts.forEach(function(p){allT.push(p.T);});});
+    var N=+document.getElementById('f4N').value||150, k=1;
+    if(allT.length>0){var Tmax=Math.max.apply(null,allT)*1.1; FIG.chart.data.datasets[3].data=[{x:0,y:0},{x:Tmax,y:N*k*Tmax}];}
+  } else if(n===5){
+    var pts=FIG.data5.pts;
+    var L=+document.getElementById('f5L').value||500, R=+document.getElementById('f5R').value||0.5, k=1;
+    FIG.chart.data.datasets[0].data=pts.map(function(p){return {x:p.N,y:p.P};});
+    // build smooth theory curves
+    if(pts.length>0){
+      var Ns=pts.map(function(p){return p.N;});
+      var Nmin=Math.min.apply(null,Ns), Nmax=Math.max.apply(null,Ns);
+      var tonks=[], ideal=[];
+      for(var ni=Nmin;ni<=Nmax;ni+=Math.max(1,Math.round((Nmax-Nmin)/60))){
+        var Leff=L-2*ni*R;
+        if(Leff>1){ tonks.push({x:ni,y:ni*k*1.0/Leff}); } // T≈1 reference
+        ideal.push({x:ni,y:ni*k*1.0/L});
+      }
+      FIG.chart.data.datasets[1].data=tonks;
+      FIG.chart.data.datasets[2].data=ideal;
+    }
+  } else { // 6
+    var hist=FIG.data6.hist;
+    FIG.chart.data.labels=hist.map(function(_,i){return i;});
+    FIG.chart.data.datasets[0].data=hist.slice();
+    FIG.chart.data.datasets[1].data=hist.map(function(){return 1;});
+  }
+  FIG.chart.update('none');
+}
+
+// ══ SWEEP LOGIC ══
+function stopFigSweep() {
+  FIG.sweeping=false;
+  if(FIG.sweepRaf){ cancelAnimationFrame(FIG.sweepRaf); FIG.sweepRaf=null; }
+  // re-enable buttons
+  ['3','4','5','6'].forEach(function(n){
+    var b=document.getElementById('btnSweep'+n);
+    if(b){ b.textContent = n==='6'?'▶ Iniciar simulación':'⟳ '+(n==='5'?'Barrer N':n==='4'?'Barrer las 3 series':'Auto-barrer T'); b.classList.remove('active'); }
+  });
+}
+
+function setFigStatus(msg, pct) {
+  document.getElementById('figStatusText').textContent = msg;
+  document.getElementById('figProgressBar').style.width = Math.round(pct)+'%';
+}
+
+function clearFigChart(n) {
+  stopFigSweep();
+  if(n===3) FIG.data3.pts=[];
+  else if(n===4){ FIG.data4.series=[{pts:[]},{pts:[]},{pts:[]}]; }
+  else if(n===5) FIG.data5.pts=[];
+  else FIG.data6.hist=[];
+  renderFigChart(n);
+  setFigStatus('Datos limpiados.', 0);
+}
+
+function startSweep(n) {
+  if(FIG.sweeping){ stopFigSweep(); return; }
+  FIG.sweeping=true;
+  var btn=document.getElementById('btnSweep'+n);
+  btn.textContent='⏹ Detener'; btn.classList.add('active');
+
+  if(n===3) sweepFig3();
+  else if(n===4) sweepFig4();
+  else if(n===5) sweepFig5();
+  else sweepFig6();
+}
+
+// ── FIG 3: sweep T ──
+function sweepFig3() {
+  var N=+document.getElementById('f3N').value||150;
+  var L=+document.getElementById('f3L').value||500;
+  var R=+document.getElementById('f3R').value||0.5;
+  var pts=+document.getElementById('f3pts').value||10;
+  var Emin=+document.getElementById('f3Emin').value||0.3;
+  var Emax=+document.getElementById('f3Emax').value||3.0;
+  var energies=[];
+  for(var i=0;i<pts;i++) energies.push(Emin+(Emax-Emin)*i/(pts-1));
+  var idx=0;
+  function next(){
+    if(!FIG.sweeping||idx>=energies.length){ stopFigSweep(); setFigStatus('Fig. 3 completada — '+FIG.data3.pts.length+' puntos.', 100); return; }
+    setFigStatus('Midiendo punto '+(idx+1)+'/'+pts+' (E='+energies[idx].toFixed(2)+'×)…', idx/pts*100);
+    measurePoint(N,L,R,energies[idx],function(res){
+      if(res){ FIG.data3.pts.push({T:res.T, PLeff:res.P*res.Leff}); renderFigChart(3); }
+      idx++; next();
+    });
+  }
+  next();
+}
+
+// ── FIG 4: sweep 3 R values ──
+function sweepFig4() {
+  var N=+document.getElementById('f4N').value||150;
+  var L=+document.getElementById('f4L').value||500;
+  var Rs=[+document.getElementById('f4R1').value||0.5, +document.getElementById('f4R2').value||1.0, +document.getElementById('f4R3').value||1.5];
+  var pts=+document.getElementById('f4pts').value||8;
+  FIG.data4.series=[{pts:[]},{pts:[]},{pts:[]}];
+  FIG.data4.rVals=Rs;
+  // update chart labels
+  if(FIG.chart){ FIG.chart.data.datasets[0].label='R='+Rs[0]; FIG.chart.data.datasets[1].label='R='+Rs[1]; FIG.chart.data.datasets[2].label='R='+Rs[2]; }
+  var si=0, ei=0;
+  var Emin=0.3, Emax=3.0;
+  function next(){
+    if(!FIG.sweeping){ return; }
+    if(si>=3){ stopFigSweep(); setFigStatus('Fig. 4 completada.', 100); return; }
+    if(ei>=pts){ si++; ei=0; next(); return; }
+    var R=Rs[si]; if(L-2*N*R<=5){ si++; ei=0; next(); return; }
+    var E=Emin+(Emax-Emin)*ei/(pts-1);
+    var total=3*pts, done=si*pts+ei;
+    setFigStatus('Serie R='+R+' — punto '+(ei+1)+'/'+pts+'…', done/total*100);
+    measurePoint(N,L,R,E,function(res){
+      if(res){ FIG.data4.series[si].pts.push({T:res.T, PLeff:res.P*res.Leff}); renderFigChart(4); }
+      ei++; next();
+    });
+  }
+  next();
+}
+
+// ── FIG 5: sweep N ──
+function sweepFig5() {
+  var L=+document.getElementById('f5L').value||500;
+  var R=+document.getElementById('f5R').value||0.5;
+  var Nmin=+document.getElementById('f5Nmin').value||30;
+  var Nmax=+document.getElementById('f5Nmax').value||200;
+  var pts=+document.getElementById('f5pts').value||8;
+  var E0=+document.getElementById('f5E').value||1.5;
+  var Ns=[];
+  for(var i=0;i<pts;i++) Ns.push(Math.round(Nmin+(Nmax-Nmin)*i/(pts-1)));
+  var idx=0;
+  function next(){
+    if(!FIG.sweeping||idx>=Ns.length){ stopFigSweep(); setFigStatus('Fig. 5 completada — '+FIG.data5.pts.length+' puntos.', 100); return; }
+    var N=Ns[idx];
+    if(L-2*N*R<=5){ idx++; next(); return; }
+    setFigStatus('Midiendo N='+N+' ('+( idx+1)+'/'+pts+')…', idx/pts*100);
+    measurePoint(N,L,R,E0,function(res){
+      if(res){ FIG.data5.pts.push({N:N, P:res.P, T:res.T}); renderFigChart(5); }
+      idx++; next();
+    });
+  }
+  next();
+}
+
+// ── FIG 6: live ℛ(t) ──
+function sweepFig6() {
+  var N=+document.getElementById('f6N').value||150;
+  var L=+document.getElementById('f6L').value||500;
+  var R=+document.getElementById('f6R').value||0.5;
+  var E0=+document.getElementById('f6E').value||1.5;
+  if(!figSimInit(N,L,R,E0)){ stopFigSweep(); setFigStatus('Error: empaquetamiento demasiado alto.',0); return; }
+  FIG.data6.hist=[];
+  var step=0, maxSteps=2000, updateEvery=20;
+  function tick(){
+    if(!FIG.sweeping){ stopFigSweep(); return; }
+    figSimRunSteps(updateEvery, 0.04);
+    step+=updateEvery;
+    var T=figSimGetT(), P=figSimGetP(), Leff=figSimGetLeff();
+    var ratio=(T>0.001&&P>0.001) ? P*Leff/(N*1.0*T) : 0;
+    if(ratio>0){ FIG.data6.hist.push(ratio); if(FIG.data6.hist.length>300) FIG.data6.hist.shift(); }
+    renderFigChart(6);
+    // update sidebar stats
+    if(FIG.data6.hist.length>2){
+      var arr=FIG.data6.hist, avg=arr.reduce(function(a,b){return a+b;},0)/arr.length;
+      var std=Math.sqrt(arr.reduce(function(a,v){return a+(v-avg)*(v-avg);},0)/arr.length);
+      document.getElementById('f6RatioAvg').textContent=avg.toFixed(4);
+      document.getElementById('f6RatioStd').textContent=std.toFixed(4);
+    }
+    setFigStatus('ℛ en vivo · paso '+step+' · T='+T.toFixed(3)+' P='+P.toFixed(3)+' ℛ='+ratio.toFixed(4), Math.min(step/maxSteps*100,99));
+    FIG.sweepRaf=requestAnimationFrame(tick);
+  }
+  FIG.sweepRaf=requestAnimationFrame(tick);
+}
+
+function openFigPanel() {
+  document.getElementById('figPanel').classList.add('open');
+  if(!FIG.chart) buildFigChart(FIG.currentFig);
+  selectFig(FIG.currentFig);
+}
+
+window.addEventListener('load', function() {
+  buildChips();
+  buildMaxwellChart();
+  buildTChart();
+  buildPChart();
+  buildRatioChart();
+  selectR(S.rIdx);
+  if(init()){ drawBox(); }
+});
+
+window.addEventListener('resize', function(){
+  if(S.pos.length>0) drawBox();
+});
+</script>
+</body>
+</html>
